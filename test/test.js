@@ -626,3 +626,23 @@ test('split chooses the zero-overlap distribution by overlap product, not by a N
     assert.equal(root.children[1].children.length, 2);
     sortedEqual(tree.all(), items);
 });
+
+test('split overlap subtracts the lower Y corner instead of summing it', () => {
+    const tree = new RBush(4);
+    const items = [[48, 12, 49, 13], [135, 15, 136, 16], [222, 18, 223, 19], [18, 42, 19, 43],
+        [105, 45, 106, 46], [192, 48, 193, 49], [279, 1, 280, 2], [75, 25, 76, 26],
+        [162, 28, 163, 29], [249, 31, 250, 32], [45, 5, 46, 6]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 4);
+    // With the true overlap (maxY - minY) the first group keeps three items
+    // and spans Y 5..26; summing the Y corners instead inflates each
+    // candidate's overlap by twice its lower corner, a different split index
+    // wins and the item at (75, 25) moves into the last leaf group
+    assert.deepEqual(
+        root.children.map(c => [c.minX, c.minY, c.maxX, c.maxY]),
+        [[45, 5, 76, 26], [135, 15, 193, 49], [222, 1, 280, 32], [18, 42, 106, 46]]);
+    assert.equal(root.children[0].children.length, 3);
+    sortedEqual(tree.all(), items);
+});
