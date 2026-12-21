@@ -646,3 +646,11 @@ test('split overlap subtracts the lower Y corner instead of summing it', () => {
     assert.equal(root.children[0].children.length, 3);
     sortedEqual(tree.all(), items);
 });
+
+test('load() ignores nullish data without throwing or changing the tree', () => {
+    const tree = new RBush(4).load(someData(4));
+    const before = tree.toJSON();
+    assert.equal(tree.load(null), tree);
+    assert.equal(tree.load(undefined), tree);
+    assert.deepEqual(tree.toJSON(), before);
+});
