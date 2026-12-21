@@ -530,3 +530,23 @@ test('split axis choice sums bbox width and height into the margin, not their di
 
     sortedEqual(tree.all(), items);
 });
+test('split axis margin uses bbox width (maxX - minX), not the sum of its corners', () => {
+    const tree = new RBush(4);
+
+    // The 5th insert overflows the root leaf and splits it. bboxMargin drives
+    // the axis choice in _chooseSplitAxis: using the sum of the corners
+    // (maxX + minX) instead of the width (maxX - minX) flips the x/y margin
+    // comparison, so the split groups different points into the first subtree.
+    const items = [[27, 9, 27, 9], [6, 2, 6, 2], [7, 15, 7, 15],
+        [2, 29, 2, 29], [18, 20, 18, 20]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+    assert.equal(root.children[0].children.length, 3);
+    assert.deepEqual(
+        root.children.map(c => [c.minX, c.minY, c.maxX, c.maxY]),
+        [[2, 2, 7, 29], [18, 9, 27, 20]]);
+    sortedEqual(tree.all(), items);
+});
