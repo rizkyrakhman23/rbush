@@ -351,3 +351,14 @@ test('should have chainable API', () => {
             .remove(data[0]);
     });
 });
+
+test('#collides returns false when the bbox intersects the tree root but no items', () => {
+    const tree = new RBush(4).load([
+        arrToBBox([0, 0, 0, 0]),
+        arrToBBox([100, 100, 100, 100])
+    ]);
+
+    const result = tree.collides({minX: 40, minY: 40, maxX: 60, maxY: 60});
+
+    assert.equal(result, false);
+});
