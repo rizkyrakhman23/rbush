@@ -359,3 +359,26 @@ test('#collides returns false when bbox intersects the tree root but no stored i
     // but no item lies in the gap it probes, so the search exhausts with no collision
     assert.deepEqual(tree.collides({minX: 40, minY: 0, maxX: 45, maxY: 5}), false);
 });
+
+test('#load merges a smaller tree into a bigger one by node bboxes even with a custom toBBox', () => {
+    const tree = new RBush(4);
+    tree.toBBox = item => ({minX: item.x, minY: item.y, maxX: item.x, maxY: item.y});
+    tree.compareMinX = (a, b) => a.x - b.x;
+    tree.compareMinY = (a, b) => a.y - b.y;
+
+    const big = [];
+    for (let i = 0; i < 10; i++) big.push({x: i * 10, y: 0});
+    const small = [{x: 5, y: 5}, {x: 15, y: 5}, {x: 25, y: 5}, {x: 35, y: 5}];
+
+    tree.load(big); // height-2 tree
+    tree.load(small); // height-0 tree: merged through the _insert(node, ..., true) path
+
+    const cmp = (a, b) => a.x - b.x || a.y - b.y;
+    const all = big.concat(small);
+
+    sortedEqual(tree.all(), all, cmp);
+
+    const q = {minX: -100, minY: -100, maxX: 1000, maxY: 1000};
+    sortedEqual(tree.search(q), all, cmp);
+    assert.equal(tree.collides(q), true);
+});
