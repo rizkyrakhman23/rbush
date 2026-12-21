@@ -396,3 +396,23 @@ test('#load assigns decreasing heights to internal nodes', () => {
         assert.equal(child.height, root.height - 1);
     }
 });
+
+test('#remove backtracks into sibling subtrees when the first subtree only overlaps the item', () => {
+    const tree = new RBush(4);
+    const items = [];
+    for (let i = 0; i < 10; i++) {
+        items.push({minX: 0, minY: 0, maxX: 60, maxY: 50});
+    }
+    for (let i = 0; i < 10; i++) {
+        items.push({minX: 50, minY: 20, maxX: 60, maxY: 30});
+    }
+    tree.load(items);
+
+    // the item lives in the second subtree, but the first subtree's bbox also
+    // contains it, so remove() must exhaust the first subtree, go up, and
+    // continue with the sibling subtree to find it
+    tree.remove(items[15]);
+
+    assert.equal(tree.all().length, 19);
+    assert.ok(!tree.all().includes(items[15]));
+});
