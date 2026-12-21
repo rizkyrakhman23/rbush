@@ -604,3 +604,25 @@ test('inserted point joins the subtree whose bbox grows by the true union area',
         [[2, 1, 7, 21], [11, 25, 39, 33]]);
     sortedEqual(tree.all(), items);
 });
+test('split chooses the zero-overlap distribution by overlap product, not by a NaN quotient', () => {
+    const tree = new RBush(4);
+    // Five items whose minX and minY both increase with insertion order, so the
+    // leaf sorts the same on either split axis. On overflow (M = 5, m = 2) the
+    // candidates i = 2 and i = 3 both separate the two groups fully in x and y:
+    // the true overlap is 0 * 0 = 0 for both. Multiplying keeps i = 2 (overlap
+    // 0 with the smaller combined area, 184 < 962); dividing yields 0 / 0 =
+    // NaN, which never compares smaller, so the fallback index M - m = 3 wins
+    // and the items land in different nodes.
+    const items = [[0, 0, 1, 1], [0, 10, 1, 11], [2, 20, 3, 21], [30, 30, 31, 31], [40, 40, 41, 41]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+    // the product version splits after the first three items
+    assert.deepEqual(
+        root.children.map(c => [c.minX, c.minY, c.maxX, c.maxY]),
+        [[0, 0, 3, 21], [30, 30, 41, 41]]);
+    assert.equal(root.children[0].children.length, 3);
+    assert.equal(root.children[1].children.length, 2);
+    sortedEqual(tree.all(), items);
+});
