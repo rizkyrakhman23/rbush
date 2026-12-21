@@ -550,3 +550,37 @@ test('split axis margin uses bbox width (maxX - minX), not the sum of its corner
         [[2, 2, 7, 29], [18, 9, 27, 20]]);
     sortedEqual(tree.all(), items);
 });
+
+test('insert picks the subtree needing the least area enlargement, a product of union extents', () => {
+    const tree = new RBush();
+
+    // load() bulk-builds a height-2 root over two leaves of five points each:
+    // the low-diagonal group and the high-diagonal group. Removing four of the
+    // high points leaves that leaf as a single zero-extent point. Inserting a
+    // copy of that point makes _chooseSubtree compare the leaves: the point
+    // leaf needs zero enlargement (0 * 0 = 0) while the 4x4 leaf needs
+    // 10 * 10 - 16 = 84, so the point leaf wins. Dividing the union extents
+    // instead yields 0 / 0 = NaN for the point leaf, which fails the
+    // enlargement comparison and sends the item into the other subtree.
+    const items = [[0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4],
+        [10, 10, 10, 10], [11, 11, 11, 11], [12, 12, 12, 12], [13, 13, 13, 13], [14, 14, 14, 14]].map(arrToBBox);
+    tree.load(items);
+
+    items.slice(6).forEach(item => tree.remove(item));
+    tree.insert({minX: 10, minY: 10, maxX: 10, maxY: 10});
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+
+    // the single-point leaf absorbs the duplicate and keeps its degenerate bbox
+    const pointLeaf = root.children.find(c => c.minX === 10 && c.minY === 10 && c.maxX === 10 && c.maxY === 10);
+    assert.ok(pointLeaf);
+    assert.equal(pointLeaf.children.length, 2);
+    assert.equal(pointLeaf.maxX, 10);
+
+    // the other leaf is untouched
+    const other = root.children.find(c => c !== pointLeaf);
+    assert.equal(other.children.length, 5);
+    assert.equal(other.maxX, 4);
+});
