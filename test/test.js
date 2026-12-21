@@ -351,3 +351,11 @@ test('should have chainable API', () => {
             .remove(data[0]);
     });
 });
+
+test('#collides returns false when bbox intersects the tree root but no stored item', () => {
+    const tree = new RBush(4).load(data);
+
+    // the root bbox is [0, 0, 95, 95], so this bbox passes the root check,
+    // but no item lies in the gap it probes, so the search exhausts with no collision
+    assert.deepEqual(tree.collides({minX: 40, minY: 0, maxX: 45, maxY: 5}), false);
+});
