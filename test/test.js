@@ -459,3 +459,28 @@ test('split axis choice compares total x and y margins of the distribution', () 
         root.children.map(c => [c.minX, c.minY, c.maxX, c.maxY]),
         [[9, 14, 92, 47], [8, 84, 27, 97]]);
 });
+
+test('split of an overflowing root leaf tie-breaks equal overlaps by product area, not by aspect ratio', () => {
+    const tree = new RBush(4);
+
+    // five items sorted by minX overflow the root leaf on the 5th insert.
+    // Both candidate splits (index 2 and 3) have zero overlap, so
+    // _chooseSplitIndex tie-breaks on the combined bbox area. With the
+    // product area index 2 wins (100 + 5 = 105 beats 210 + 3 = 213);
+    // with a quotient area index 3 would win (10 + 5 = 15 vs 2.1 + 3 = 5.1),
+    // so the mutant moves the wide/tall pair into the other subtree.
+    const items = [[0, 0, 10, 1], [1, 0, 2, 10], [20, 0, 21, 1], [22, 0, 23, 1], [24, 0, 25, 1]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+    assert.equal(root.children[0].children.length, 2);
+    assert.deepEqual(
+        [root.children[0].minX, root.children[0].minY, root.children[0].maxX, root.children[0].maxY],
+        [0, 0, 10, 10]);
+    assert.equal(root.children[1].children.length, 3);
+    assert.equal(root.children[1].minX, 20);
+
+    sortedEqual(tree.all(), items);
+});
