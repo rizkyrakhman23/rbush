@@ -654,3 +654,29 @@ test('load() ignores nullish data without throwing or changing the tree', () => 
     assert.equal(tree.load(undefined), tree);
     assert.deepEqual(tree.toJSON(), before);
 });
+
+test('load() with exactly _minEntries items bulk-loads even into a non-empty tree', () => {
+    // Default tree: _minEntries = 4. Loading exactly 4 items into a tree that
+    // already holds one item must take the bulk-load path: the built leaf has
+    // the same height as the existing leaf, so the roots are split into a
+    // 2-child root of height 2. An insert-one-by-one path would instead keep
+    // everything inside the single existing leaf (height 1, 5 children).
+    const tree = new RBush();
+    tree.insert({minX: 100, minY: 100, maxX: 100, maxY: 100});
+    tree.load(someData(4));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.leaf, false);
+    assert.equal(root.children.length, 2);
+    assert.deepEqual(
+        root.children.map(c => [c.minX, c.minY, c.maxX, c.maxY]),
+        [[100, 100, 100, 100], [0, 0, 3, 3]]);
+
+    sortedEqual(tree.all(), [
+        {minX: 100, minY: 100, maxX: 100, maxY: 100},
+        {minX: 0, minY: 0, maxX: 0, maxY: 0},
+        {minX: 1, minY: 1, maxX: 1, maxY: 1},
+        {minX: 2, minY: 2, maxX: 2, maxY: 2},
+        {minX: 3, minY: 3, maxX: 3, maxY: 3}]);
+});
