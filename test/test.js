@@ -680,3 +680,20 @@ test('load() with exactly _minEntries items bulk-loads even into a non-empty tre
         {minX: 2, minY: 2, maxX: 2, maxY: 2},
         {minX: 3, minY: 3, maxX: 3, maxY: 3}]);
 });
+
+test('load() inserts each of the sub-_minEntries items exactly once', () => {
+    // Default tree: _minEntries = 4, so 3 items take the insert-one-by-one
+    // path in load(). An off-by-one loop bound there would additionally call
+    // insert() once more, with data[data.length] (undefined).
+    let insertCalls = 0;
+    class CountingRBush extends RBush {
+        insert(item) {
+            insertCalls++;
+            return super.insert(item);
+        }
+    }
+    const tree = new CountingRBush().load(someData(3));
+    assert.equal(insertCalls, 3);
+    assert.equal(tree.toJSON().height, 1);
+    sortedEqual(tree.all(), someData(3));
+});
