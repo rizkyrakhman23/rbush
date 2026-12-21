@@ -416,3 +416,26 @@ test('#remove backtracks into sibling subtrees when the first subtree only overl
     assert.equal(tree.all().length, 19);
     assert.ok(!tree.all().includes(items[15]));
 });
+
+test('split of an overflowing root leaf prefers the minimum combined-area distribution on equal overlap', () => {
+    const tree = new RBush(4);
+
+    // five disjoint rectangles already sorted by minX; the 5th insert overflows
+    // the root leaf, and _chooseSplitIndex considers splits at index 2 and 3.
+    // Both distributions have zero overlap, so the tie is broken by the smaller
+    // combined area: index 3 (areas 5 + 3) beats index 2 (areas 3 + 19).
+    const items = [[0, 0, 1, 1], [2, 0, 3, 1], [4, 0, 5, 1], [20, 0, 21, 1], [22, 0, 23, 1]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+
+    // the minimum-area split puts the first three items in the first subtree
+    assert.equal(root.children[0].children.length, 3);
+    assert.equal(root.children[0].maxX, 5);
+    assert.equal(root.children[1].children.length, 2);
+    assert.equal(root.children[1].minX, 20);
+
+    sortedEqual(tree.all(), items);
+});
