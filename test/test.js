@@ -439,3 +439,23 @@ test('split of an overflowing root leaf prefers the minimum combined-area distri
 
     sortedEqual(tree.all(), items);
 });
+
+test('split axis choice compares total x and y margins of the distribution', () => {
+    const tree = new RBush();
+
+    // the 10th insert overflows the root leaf; for this point set the x-sorted
+    // and y-sorted distributions have different left/right bbox margins, so
+    // summing vs subtracting the initial left/right margins in _allDistMargin
+    // flips which axis the children end up sorted by, changing the tree shape
+    const items = [[48, 14, 48, 14], [47, 47, 47, 47], [28, 38, 28, 38], [13, 97, 13, 97],
+        [19, 97, 19, 97], [9, 14, 9, 14], [8, 84, 8, 84], [56, 33, 56, 33],
+        [92, 34, 92, 34], [27, 91, 27, 91]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+    assert.deepEqual(
+        root.children.map(c => [c.minX, c.minY, c.maxX, c.maxY]),
+        [[9, 14, 92, 47], [8, 84, 27, 97]]);
+});
