@@ -584,3 +584,23 @@ test('insert picks the subtree needing the least area enlargement, a product of 
     assert.equal(other.children.length, 5);
     assert.equal(other.maxX, 4);
 });
+
+test('inserted point joins the subtree whose bbox grows by the true union area', () => {
+    const tree = new RBush(4);
+    const items = [[2, 21, 2, 21], [39, 26, 39, 26], [23, 33, 23, 33],
+        [11, 25, 11, 25], [7, 1, 7, 1], [36, 25, 36, 25]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+
+    // the last point (36, 25) must join the high-y leaf, keeping the low
+    // leaf's bbox tight around (2, 21) and (7, 1); if the union extent in Y
+    // were summed with the lower corner instead of subtracted, the point
+    // would look cheaper for the other leaf and land there instead
+    assert.deepEqual(
+        root.children.map(c => [c.minX, c.minY, c.maxX, c.maxY]),
+        [[2, 1, 7, 21], [11, 25, 39, 33]]);
+    sortedEqual(tree.all(), items);
+});
