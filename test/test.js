@@ -484,3 +484,28 @@ test('split of an overflowing root leaf tie-breaks equal overlaps by product are
 
     sortedEqual(tree.all(), items);
 });
+
+test('split of an overflowing root leaf measures split-area widths as maxX - minX', () => {
+    const tree = new RBush(4);
+
+    // Five disjoint unit-height rects sorted by minX overflow the root leaf on
+    // the 5th insert. Both candidate splits (index 2 and 3) have zero overlap,
+    // so the tie is broken by the combined area. True areas favour index 3
+    // (5 + 3 = 8 beats 3 + 19 = 22); computing the width as maxX + minX would
+    // instead favour index 2 (3 + 27 = 30 beats 5 + 43 = 48), moving the wide
+    // item into the other subtree.
+    const items = [[0, 0, 1, 1], [2, 0, 3, 1], [4, 0, 5, 1], [20, 0, 21, 1], [22, 0, 23, 1]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+
+    // the minimum-area split keeps the first three items in the first subtree
+    assert.equal(root.children[0].children.length, 3);
+    assert.equal(root.children[0].maxX, 5);
+    assert.equal(root.children[1].children.length, 2);
+    assert.equal(root.children[1].minX, 20);
+
+    sortedEqual(tree.all(), items);
+});
