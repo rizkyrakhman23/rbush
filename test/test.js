@@ -509,3 +509,24 @@ test('split of an overflowing root leaf measures split-area widths as maxX - min
 
     sortedEqual(tree.all(), items);
 });
+
+test('split axis choice sums bbox width and height into the margin, not their difference', () => {
+    const tree = new RBush(4);
+
+    // Five points overflow the root leaf on the 5th insert. The x- and
+    // y-sorted distributions get different total margins from _allDistMargin,
+    // so summing width + height per bbox picks the other axis than subtracting
+    // them does, changing which children end up in the first subtree.
+    const items = [[11, 24, 11, 24], [2, 15, 2, 15], [7, 1, 7, 1],
+        [17, 23, 17, 23], [31, 11, 31, 11]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+    assert.deepEqual(
+        root.children.map(c => [c.minX, c.minY, c.maxX, c.maxY]),
+        [[7, 1, 31, 11], [2, 15, 17, 24]]);
+
+    sortedEqual(tree.all(), items);
+});
