@@ -382,3 +382,17 @@ test('#load merges a smaller tree into a bigger one by node bboxes even with a c
     sortedEqual(tree.search(q), all, cmp);
     assert.equal(tree.collides(q), true);
 });
+
+test('#load assigns decreasing heights to internal nodes', () => {
+    const tree = new RBush().load(someData(100));
+    const root = tree.toJSON();
+
+    assert.equal(root.height, 3);
+    assert.equal(root.leaf, false);
+    assert.ok(root.children.length > 1);
+
+    for (const child of root.children) {
+        assert.equal(child.leaf, false);
+        assert.equal(child.height, root.height - 1);
+    }
+});
