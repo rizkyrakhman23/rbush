@@ -697,3 +697,22 @@ test('load() inserts each of the sub-_minEntries items exactly once', () => {
     assert.equal(tree.toJSON().height, 1);
     sortedEqual(tree.all(), someData(3));
 });
+
+test('load() bulk-build keeps the final tile that starts exactly at the last index', () => {
+    // With maxEntries 7 and 43 items, _build uses height 2 and N1 = 21, so the
+    // tiles are [0..20], [21..41] and a one-item tile [42..42] that starts at
+    // `right` itself. A loop bound of `i < right` instead of `i <= right` would
+    // skip that last tile and silently drop the final item from the tree.
+    const tree = new RBush(7).load(someData(43));
+    assert.equal(tree.all().length, 43);
+    sortedEqual(tree.all(), someData(43));
+    assert.deepEqual(tree.search({minX: 42, minY: 42, maxX: 42, maxY: 42}),
+        [{minX: 42, minY: 42, maxX: 42, maxY: 42}]);
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 7);
+    assert.equal(root.maxX, 42);
+    const lastLeaf = root.children[root.children.length - 1];
+    assert.equal(lastLeaf.children.length, 1);
+    assert.deepEqual(lastLeaf.children[0], {minX: 42, minY: 42, maxX: 42, maxY: 42});
+});
