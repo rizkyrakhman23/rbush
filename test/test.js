@@ -604,6 +604,35 @@ test('inserted point joins the subtree whose bbox grows by the true union area',
         [[2, 1, 7, 21], [11, 25, 39, 33]]);
     sortedEqual(tree.all(), items);
 });
+
+test('split of an overflowing root leaf keeps the earliest index when overlap and area tie', () => {
+    const tree = new RBush(4);
+
+    // Five zero-area points on the x-axis overflow the root leaf on the 5th
+    // insert. Every candidate split then has zero overlap and zero combined
+    // area, so the overlap tie-break in _chooseSplitIndex must keep the first
+    // minimum via a strict <; with <= the equal-area split at index 3 would
+    // replace it and move one point between the subtrees.
+    const items = [[0, 0, 0, 0], [1, 0, 1, 0], [2, 0, 2, 0], [3, 0, 3, 0], [4, 0, 4, 0]].map(arrToBBox);
+    items.forEach(item => tree.insert(item));
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.leaf, false);
+    assert.equal(root.children.length, 2);
+
+    // the earliest tied index (m = 2) is kept: the first subtree holds two points
+    assert.equal(root.children[0].children.length, 2);
+    assert.deepEqual(
+        [root.children[0].minX, root.children[0].minY, root.children[0].maxX, root.children[0].maxY],
+        [0, 0, 1, 0]);
+    assert.equal(root.children[1].children.length, 3);
+    assert.deepEqual(
+        [root.children[1].minX, root.children[1].minY, root.children[1].maxX, root.children[1].maxY],
+        [2, 0, 4, 0]);
+
+    sortedEqual(tree.all(), items);
+});
 test('split chooses the zero-overlap distribution by overlap product, not by a NaN quotient', () => {
     const tree = new RBush(4);
     // Five items whose minX and minY both increase with insertion order, so the
