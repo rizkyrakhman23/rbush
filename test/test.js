@@ -781,3 +781,25 @@ test('insert breaks an equal-enlargement tie toward the first equally-sized subt
     sortedEqual(tree.all(), [{minX: 0, minY: 0, maxX: 0, maxY: 0},
         {minX: 5, minY: 5, maxX: 5, maxY: 5}, {minX: 10, minY: 10, maxX: 10, maxY: 10}]);
 });
+
+test('insert grows the root bounding box to cover an item beyond the tree extent', () => {
+    const tree = new RBush(4);
+
+    // load() bulk-builds a height-2 tree whose root is an internal node.
+    // Inserting a point far outside the loaded extent must enlarge the root's
+    // bounding box too, since _adjustParentBBoxes walks the insertion path all
+    // the way down to the root (path[0]). Changing its loop bound from
+    // `i >= 0` to `i > 0` skips path[0], leaving the root bbox stale at
+    // [0, 0, 7, 7] instead of covering (100, 100).
+    tree.load(someData(8));
+    const far = {minX: 100, minY: 100, maxX: 100, maxY: 100};
+    tree.insert(far);
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.leaf, false);
+    assert.ok(root.minX <= far.minX);
+    assert.ok(root.minY <= far.minY);
+    assert.ok(root.maxX >= far.maxX);
+    assert.ok(root.maxY >= far.maxY);
+});
