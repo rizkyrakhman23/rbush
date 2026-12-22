@@ -716,3 +716,39 @@ test('load() bulk-build keeps the final tile that starts exactly at the last ind
     assert.equal(lastLeaf.children.length, 1);
     assert.deepEqual(lastLeaf.children[0], {minX: 42, minY: 42, maxX: 42, maxY: 42});
 });
+
+test('insert breaks an equal-enlargement tie toward the first equally-sized subtree', () => {
+    const tree = new RBush();
+
+    // load() bulk-builds a height-2 root over two leaves of five points each.
+    // Removing four points from each leaf reduces both to single zero-area
+    // points at (0, 0) and (10, 10). Inserting (5, 5) then enlarges both leaf
+    // bboxes by exactly 25, so _chooseSubtree hits its tie branch; with equal
+    // areas the tie must keep the first child. A `<=` comparison instead
+    // retargets every tie to the last child and grows the (10, 10) leaf.
+    const items = [[0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4],
+        [10, 10, 10, 10], [11, 11, 11, 11], [12, 12, 12, 12], [13, 13, 13, 13], [14, 14, 14, 14]].map(arrToBBox);
+    tree.load(items);
+    items.slice(1, 5).forEach(item => tree.remove(item));
+    items.slice(6).forEach(item => tree.remove(item));
+    tree.insert({minX: 5, minY: 5, maxX: 5, maxY: 5});
+
+    const root = tree.toJSON();
+    assert.equal(root.height, 2);
+    assert.equal(root.children.length, 2);
+
+    // the first leaf wins the tie: it absorbs (5, 5) and grows to [0, 0, 5, 5]
+    const grown = root.children.find(c => c.maxX === 5 && c.maxY === 5);
+    assert.ok(grown);
+    assert.deepEqual([grown.minX, grown.minY], [0, 0]);
+    assert.equal(grown.children.length, 2);
+
+    // the second leaf is untouched and stays a bare point
+    const untouched = root.children.find(c => c !== grown);
+    assert.deepEqual([untouched.minX, untouched.minY, untouched.maxX, untouched.maxY],
+        [10, 10, 10, 10]);
+    assert.equal(untouched.children.length, 1);
+
+    sortedEqual(tree.all(), [{minX: 0, minY: 0, maxX: 0, maxY: 0},
+        {minX: 5, minY: 5, maxX: 5, maxY: 5}, {minX: 10, minY: 10, maxX: 10, maxY: 10}]);
+});
